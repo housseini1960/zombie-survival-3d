@@ -4,6 +4,8 @@ namespace ZombieSurvival
 {
     public static class GameEffects
     {
+        private static Material particleMaterial;
+
         public static void SpawnBulletImpact(Vector3 point, Vector3 normal, bool blood)
         {
             if (blood) SpawnBlood(point, normal);
@@ -12,10 +14,7 @@ namespace ZombieSurvival
 
         public static void SpawnBlood(Vector3 point, Vector3 normal)
         {
-            GameObject obj = new GameObject("Blood Spray");
-            obj.transform.position = point + normal * 0.03f;
-            obj.transform.rotation = Quaternion.LookRotation(normal);
-            ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+            ParticleSystem ps = CreateBurst("Blood Spray", point, normal);
             ParticleSystem.MainModule main = ps.main;
             main.duration = 0.18f;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.22f, 0.58f);
@@ -23,34 +22,61 @@ namespace ZombieSurvival
             main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.095f);
             main.startColor = new Color(0.33f, 0.005f, 0.005f, 1f);
             main.gravityModifier = 0.8f;
-            main.loop = false;
-            ParticleSystem.EmissionModule emission = ps.emission;
-            emission.rateOverTime = 0f;
             ParticleSystem.ShapeModule shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 36f;
             shape.radius = 0.04f;
+            ps.Play();
             ps.Emit(22);
-            Object.Destroy(obj, 1.4f);
+            Object.Destroy(ps.gameObject, 1.4f);
         }
 
         public static void SpawnDust(Vector3 point, Vector3 normal)
         {
-            GameObject obj = new GameObject("Bullet Dust");
-            obj.transform.position = point + normal * 0.03f;
-            obj.transform.rotation = Quaternion.LookRotation(normal);
-            ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+            ParticleSystem ps = CreateBurst("Bullet Dust", point, normal);
             ParticleSystem.MainModule main = ps.main;
             main.duration = 0.12f;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.16f, 0.34f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.6f, 2.2f);
             main.startSize = new ParticleSystem.MinMaxCurve(0.025f, 0.07f);
             main.startColor = new Color(0.38f, 0.36f, 0.32f, 1f);
+            main.gravityModifier = 0.3f;
+            ParticleSystem.ShapeModule shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Cone;
+            shape.angle = 25f;
+            shape.radius = 0.02f;
+            ps.Play();
+            ps.Emit(12);
+            Object.Destroy(ps.gameObject, 0.8f);
+        }
+
+        private static ParticleSystem CreateBurst(string name, Vector3 point, Vector3 normal)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.position = point + normal * 0.03f;
+            obj.transform.rotation = Quaternion.LookRotation(normal);
+            ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule main = ps.main;
             main.loop = false;
+            main.playOnAwake = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
             ParticleSystem.EmissionModule emission = ps.emission;
             emission.rateOverTime = 0f;
-            ps.Emit(12);
-            Object.Destroy(obj, 0.8f);
+
+            ParticleSystemRenderer renderer = obj.GetComponent<ParticleSystemRenderer>();
+            renderer.material = GetParticleMaterial();
+            return ps;
+        }
+
+        private static Material GetParticleMaterial()
+        {
+            if (particleMaterial != null) return particleMaterial;
+            Shader shader = Shader.Find("Sprites/Default");
+            if (shader == null) shader = Shader.Find("Legacy Shaders/Particles/Alpha Blended");
+            particleMaterial = new Material(shader);
+            return particleMaterial;
         }
 
         public static void SpawnBloodPool(Vector3 point)
@@ -71,9 +97,9 @@ namespace ZombieSurvival
             {
                 if (child.name.Contains("MuzzleFlash"))
                 {
-                    child.gameObject.SetActive(true);
                     MuzzleFlashAutoOff off = child.gameObject.GetComponent<MuzzleFlashAutoOff>();
                     if (off == null) off = child.gameObject.AddComponent<MuzzleFlashAutoOff>();
+                    child.gameObject.SetActive(true);
                     off.ResetTimer();
                 }
             }

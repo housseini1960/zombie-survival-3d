@@ -52,8 +52,22 @@ namespace ZombieSurvival
             GameEffects.SpawnBloodPool(transform.position);
             GameEffects.SpawnBlood(hitPoint, Vector3.up);
             if (GameAudio.Instance != null) GameAudio.Instance.PlayZombieDeath(transform.position + Vector3.up);
-            transform.rotation = Quaternion.Euler(80f, transform.eulerAngles.y, Random.Range(-18f, 18f));
+            if (visual == null || !visual.HasDeathAnimation)
+                StartCoroutine(FallOver());
             Destroy(gameObject, 3.2f);
+        }
+
+        private IEnumerator FallOver()
+        {
+            Quaternion start = transform.rotation;
+            Quaternion end = Quaternion.Euler(-82f, transform.eulerAngles.y, Random.Range(-18f, 18f));
+            float t = 0f;
+            while (t < 1f)
+            {
+                t += Time.deltaTime * 3.2f;
+                transform.rotation = Quaternion.Slerp(start, end, t * t);
+                yield return null;
+            }
         }
 
         private IEnumerator DamageFlash()
