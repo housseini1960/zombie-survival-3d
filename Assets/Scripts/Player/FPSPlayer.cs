@@ -59,6 +59,11 @@ namespace ZombieSurvival
             Health = Mathf.Max(0f, Health - amount);
             hud.UpdateHealth(Health, maxHealth);
             hud.FlashDamage();
+            if (Time.time >= nextDamageSound)
+            {
+                nextDamageSound = Time.time + 0.28f;
+                if (GameAudio.Instance != null) GameAudio.Instance.PlayPlayerHurt(transform.position + Vector3.up);
+            }
             if (Health <= 0f) GameManager.Instance.GameOver();
         }
     }
