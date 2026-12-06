@@ -18,9 +18,13 @@ namespace ZombieSurvival
         private AudioSource ambientSource;
         private float lastGunshotTime;
 
-        public void Initialize()
+        private void Awake()
         {
             Instance = this;
+        }
+
+        public void Initialize()
+        {
             gunshot = LoadOrCreate("Audio/SFX/Gunshot", CreateGunshot());
             reload = LoadOrCreate("Audio/SFX/Reload", CreateReload());
             emptyClick = LoadOrCreate("Audio/SFX/EmptyClick", CreateClick());
@@ -97,11 +101,7 @@ namespace ZombieSurvival
             });
         }
 
-        private AudioClip CreateClick()
-        {
-            return CreateClip("Procedural Empty Click", 0.12f, (t, sr, rnd) => Mathf.Sin(2f * Mathf.PI * 1200f * t) * Mathf.Exp(-t * 55f) * 0.55f);
-        }
-
+        private AudioClip CreateClick() => CreateClip("Procedural Empty Click", 0.12f, (t, sr, rnd) => Mathf.Sin(2f * Mathf.PI * 1200f * t) * Mathf.Exp(-t * 55f) * 0.55f);
         private AudioClip CreateGroan()
         {
             return CreateClip("Procedural Zombie Groan", 1.45f, (t, sr, rnd) =>
@@ -113,64 +113,26 @@ namespace ZombieSurvival
                 return (voice * 0.33f + rasp) * env;
             });
         }
-
-        private AudioClip CreateBloodHit()
-        {
-            return CreateClip("Procedural Flesh Hit", 0.3f, (t, sr, rnd) => (Noise(rnd) * 0.42f + Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.22f) * Mathf.Exp(-t * 18f));
-        }
-
-        private AudioClip CreateDeath()
-        {
-            return CreateClip("Procedural Zombie Death", 0.9f, (t, sr, rnd) =>
-            {
-                float voice = Mathf.Sin(2f * Mathf.PI * (72f - t * 36f) * t) * 0.48f;
-                return (voice + Noise(rnd) * 0.14f) * Mathf.Exp(-t * 2.4f);
-            });
-        }
-
-        private AudioClip CreateAttack()
-        {
-            return CreateClip("Procedural Zombie Attack", 0.38f, (t, sr, rnd) => (Mathf.Sin(2f * Mathf.PI * 110f * t) * 0.5f + Noise(rnd) * 0.22f) * Mathf.Exp(-t * 7f));
-        }
-
-        private AudioClip CreatePlayerHurt()
-        {
-            return CreateClip("Procedural Player Hurt", 0.45f, (t, sr, rnd) => (Mathf.Sin(2f * Mathf.PI * 160f * t) * 0.32f + Noise(rnd) * 0.18f) * Mathf.Exp(-t * 5f));
-        }
-
-        private AudioClip CreateAmbience()
-        {
-            return CreateClip("Procedural Dark Ambience", 6f, (t, sr, rnd) =>
-            {
-                float drone = Mathf.Sin(2f * Mathf.PI * 36f * t) * 0.12f + Mathf.Sin(2f * Mathf.PI * 51f * t) * 0.08f;
-                float wind = Mathf.Sin(t * 1.7f) * Noise(rnd) * 0.035f;
-                return drone + wind;
-            });
-        }
+        private AudioClip CreateBloodHit() => CreateClip("Procedural Flesh Hit", 0.3f, (t, sr, rnd) => (Noise(rnd) * 0.42f + Mathf.Sin(2f * Mathf.PI * 120f * t) * 0.22f) * Mathf.Exp(-t * 18f));
+        private AudioClip CreateDeath() => CreateClip("Procedural Zombie Death", 0.9f, (t, sr, rnd) => (Mathf.Sin(2f * Mathf.PI * (72f - t * 36f) * t) * 0.48f + Noise(rnd) * 0.14f) * Mathf.Exp(-t * 2.4f));
+        private AudioClip CreateAttack() => CreateClip("Procedural Zombie Attack", 0.38f, (t, sr, rnd) => (Mathf.Sin(2f * Mathf.PI * 110f * t) * 0.5f + Noise(rnd) * 0.22f) * Mathf.Exp(-t * 7f));
+        private AudioClip CreatePlayerHurt() => CreateClip("Procedural Player Hurt", 0.45f, (t, sr, rnd) => (Mathf.Sin(2f * Mathf.PI * 160f * t) * 0.32f + Noise(rnd) * 0.18f) * Mathf.Exp(-t * 5f));
+        private AudioClip CreateAmbience() => CreateClip("Procedural Dark Ambience", 6f, (t, sr, rnd) => Mathf.Sin(2f * Mathf.PI * 36f * t) * 0.12f + Mathf.Sin(2f * Mathf.PI * 51f * t) * 0.08f + Mathf.Sin(t * 1.7f) * Noise(rnd) * 0.035f);
 
         private delegate float SampleGenerator(float time, int sampleRate, System.Random rnd);
-
         private AudioClip CreateClip(string name, float duration, SampleGenerator generator)
         {
             int sampleRate = 44100;
             int count = Mathf.CeilToInt(sampleRate * duration);
             float[] data = new float[count];
             System.Random rnd = new System.Random(name.GetHashCode());
-            for (int i = 0; i < count; i++)
-            {
-                float t = i / (float)sampleRate;
-                data[i] = Mathf.Clamp(generator(t, sampleRate, rnd), -1f, 1f);
-            }
+            for (int i = 0; i < count; i++) data[i] = Mathf.Clamp(generator(i / (float)sampleRate, sampleRate, rnd), -1f, 1f);
             AudioClip clip = AudioClip.Create(name, count, 1, sampleRate, false);
             clip.SetData(data, 0);
             return clip;
         }
 
         private float Noise(System.Random rnd) => (float)(rnd.NextDouble() * 2.0 - 1.0);
-
-        private float Pulse(float t, float center, float width)
-        {
-            return Mathf.Clamp01(1f - Mathf.Abs(t - center) / width);
-        }
+        private float Pulse(float t, float center, float width) => Mathf.Clamp01(1f - Mathf.Abs(t - center) / width);
     }
 }
