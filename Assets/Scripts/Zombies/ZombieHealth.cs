@@ -16,21 +16,13 @@ namespace ZombieSurvival
 
         public void Initialize(float hp, ZombieAI zombieAI, WaveManager manager, ZombieVisualAnimator visualAnimator = null)
         {
-            MaxHealth = hp;
-            health = hp;
-            ai = zombieAI;
-            waveManager = manager;
-            visual = visualAnimator;
+            MaxHealth = hp; health = hp; ai = zombieAI; waveManager = manager; visual = visualAnimator;
             renderers = GetComponentsInChildren<Renderer>();
             originalColors = new Color[renderers.Length];
-            for (int i = 0; i < renderers.Length; i++)
-                originalColors[i] = renderers[i].material.HasProperty("_Color") ? renderers[i].material.color : Color.white;
+            for (int i = 0; i < renderers.Length; i++) originalColors[i] = renderers[i].material.HasProperty("_Color") ? renderers[i].material.color : Color.white;
         }
 
-        public void TakeDamage(float amount, bool headshot)
-        {
-            TakeDamage(amount, headshot, transform.position + Vector3.up, -transform.forward);
-        }
+        public void TakeDamage(float amount, bool headshot) => TakeDamage(amount, headshot, transform.position + Vector3.up, -transform.forward);
 
         public void TakeDamage(float amount, bool headshot, Vector3 hitPoint, Vector3 hitNormal)
         {
@@ -49,11 +41,11 @@ namespace ZombieSurvival
             foreach (Collider col in GetComponentsInChildren<Collider>()) col.enabled = false;
             GameManager.Instance.AddKill(headshot ? 150 : 100);
             waveManager.NotifyZombieKilled(this);
+            PickupSpawner.TrySpawn(transform.position, GameManager.Instance.Wave);
             GameEffects.SpawnBloodPool(transform.position);
             GameEffects.SpawnBlood(hitPoint, Vector3.up);
             if (GameAudio.Instance != null) GameAudio.Instance.PlayZombieDeath(transform.position + Vector3.up);
-            if (visual == null || !visual.HasDeathAnimation)
-                StartCoroutine(FallOver());
+            if (visual == null || !visual.HasDeathAnimation) StartCoroutine(FallOver());
             Destroy(gameObject, 3.2f);
         }
 
@@ -62,30 +54,14 @@ namespace ZombieSurvival
             Quaternion start = transform.rotation;
             Quaternion end = Quaternion.Euler(-82f, transform.eulerAngles.y, Random.Range(-18f, 18f));
             float t = 0f;
-            while (t < 1f)
-            {
-                t += Time.deltaTime * 3.2f;
-                transform.rotation = Quaternion.Slerp(start, end, t * t);
-                yield return null;
-            }
+            while (t < 1f) { t += Time.deltaTime * 3.2f; transform.rotation = Quaternion.Slerp(start, end, t * t); yield return null; }
         }
 
         private IEnumerator DamageFlash()
         {
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] != null && renderers[i].material.HasProperty("_Color"))
-                    renderers[i].material.color = new Color(0.95f, 0.06f, 0.025f);
-            }
+            for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && renderers[i].material.HasProperty("_Color")) renderers[i].material.color = new Color(0.95f, 0.06f, 0.025f);
             yield return new WaitForSeconds(0.07f);
-            if (!IsDead)
-            {
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    if (renderers[i] != null && renderers[i].material.HasProperty("_Color"))
-                        renderers[i].material.color = originalColors[i];
-                }
-            }
+            if (!IsDead) for (int i = 0; i < renderers.Length; i++) if (renderers[i] != null && renderers[i].material.HasProperty("_Color")) renderers[i].material.color = originalColors[i];
         }
     }
 }

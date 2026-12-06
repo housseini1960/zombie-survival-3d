@@ -22,6 +22,7 @@ namespace ZombieSurvival
         private Transform weaponRoot;
         private Vector3 weaponBasePosition;
         private Vector3 recoilOffset;
+        private float doubleDamageUntil;
 
         public void Initialize(Camera cameraRef, HUDController hudRef, Transform muzzleRef)
         {
@@ -29,17 +30,11 @@ namespace ZombieSurvival
             hud = hudRef;
             muzzle = muzzleRef;
             ammo = magazineSize;
-
-            // The weapon root is the direct child of the camera that contains the muzzle.
             if (muzzle != null)
             {
                 Transform t = muzzle;
                 while (t.parent != null && t.parent != fpsCamera.transform) t = t.parent;
-                if (t.parent == fpsCamera.transform)
-                {
-                    weaponRoot = t;
-                    weaponBasePosition = weaponRoot.localPosition;
-                }
+                if (t.parent == fpsCamera.transform) { weaponRoot = t; weaponBasePosition = weaponRoot.localPosition; }
             }
             hud.UpdateAmmo(ammo, reserveAmmo, false);
         }
@@ -47,7 +42,7 @@ namespace ZombieSurvival
         private void Update()
         {
             UpdateRecoil();
-            if (GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
+            if (GameManager.Instance == null || !GameManager.Instance.HasStarted || GameManager.Instance.IsGameOver || GameManager.Instance.IsPaused) return;
             if (Input.GetKeyDown(KeyCode.R)) StartCoroutine(Reload());
             if (Input.GetMouseButton(0) && Time.time >= nextShot && !reloading)
             {
@@ -66,7 +61,6 @@ namespace ZombieSurvival
             nextShot = Time.time + 1f / fireRate;
             ammo--;
             hud.UpdateAmmo(ammo, reserveAmmo, false);
-
             Vector3 origin = fpsCamera.transform.position;
             Vector3 direction = fpsCamera.transform.forward;
             RaycastHit[] hits = Physics.RaycastAll(origin, direction, range, ~0, QueryTriggerInteraction.Ignore);
@@ -74,13 +68,10 @@ namespace ZombieSurvival
 
             foreach (RaycastHit hit in hits)
             {
-                if (hit.collider.transform.IsChildOf(transform)) continue; // ignore the player
-
+                if (hit.collider.transform.IsChildOf(transform)) continue;
                 ZombieHealth zombie = hit.collider.GetComponentInParent<ZombieHealth>();
                 if (zombie != null)
                 {
-                    // The CharacterController capsule surrounds the head, so look a little further
-                    // along the ray for this zombie's head hitbox before deciding it is a body shot.
                     RaycastHit impact = hit;
                     bool headshot = hit.collider.name.Contains("Head");
                     if (!headshot)
@@ -89,21 +80,15 @@ namespace ZombieSurvival
                         {
                             if (other.distance > hit.distance + 0.8f) break;
                             if (other.collider.name.Contains("Head") && other.collider.GetComponentInParent<ZombieHealth>() == zombie)
-                            {
-                                headshot = true;
-                                impact = other;
-                                break;
-                            }
+                            { headshot = true; impact = other; break; }
                         }
                     }
-                    zombie.TakeDamage(damage * (headshot ? headshotMultiplier : 1f), headshot, impact.point, impact.normal);
+                    float boost = Time.time < doubleDamageUntil ? 2f : 1f;
+                    zombie.TakeDamage(damage * boost * (headshot ? headshotMultiplier : 1f), headshot, impact.point, impact.normal);
                     hud.ShowHitMarker(headshot);
                     GameEffects.SpawnBulletImpact(impact.point, impact.normal, true);
                 }
-                else
-                {
-                    GameEffects.SpawnBulletImpact(hit.point, hit.normal, false);
-                }
+                else GameEffects.SpawnBulletImpact(hit.point, hit.normal, false);
                 break;
             }
 
@@ -116,7 +101,7 @@ namespace ZombieSurvival
         private void UpdateRecoil()
         {
             if (weaponRoot == null) return;
-            recoilOffset = Vector3.Lerp(recoilOffset, Vector3.zero, Time.deltaTime * 14f);
+            recoilOffset = Vector3.Lerp(recoilOffset, Vector3.zero, Time.unscaledDeltaTime * 14f);
             weaponRoot.localPosition = weaponBasePosition + recoilOffset;
         }
 
@@ -127,8 +112,7 @@ namespace ZombieSurvival
             hud.UpdateAmmo(ammo, reserveAmmo, true);
             if (GameAudio.Instance != null) GameAudio.Instance.PlayReload(fpsCamera.transform.position);
             yield return new WaitForSeconds(reloadTime);
-            int required = magazineSize - ammo;
-            int loaded = Mathf.Min(required, reserveAmmo);
+            int loaded = Mathf.Min(magazineSize - ammo, reserveAmmo);
             ammo += loaded;
             reserveAmmo -= loaded;
             reloading = false;
@@ -137,8 +121,14 @@ namespace ZombieSurvival
 
         public void AddAmmo(int amount)
         {
-            reserveAmmo += amount;
+            reserveAmmo = Mathf.Min(reserveAmmo + amount, 300);
             hud.UpdateAmmo(ammo, reserveAmmo, reloading);
+        }
+
+        public void ActivateDoubleDamage(float duration)
+        {
+            doubleDamageUntil = Mathf.Max(doubleDamageUntil, Time.time) + duration;
+            hud.SetDoubleDamage(doubleDamageUntil);
         }
     }
 }

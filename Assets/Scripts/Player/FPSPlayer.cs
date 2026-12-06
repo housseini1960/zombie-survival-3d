@@ -19,6 +19,7 @@ namespace ZombieSurvival
         private float verticalSpeed;
         private float pitch;
         private float nextDamageSound;
+        private float speedBoostUntil;
 
         public void Initialize(Camera cameraRef, HUDController hudRef)
         {
@@ -26,14 +27,13 @@ namespace ZombieSurvival
             hud = hudRef;
             controller = GetComponent<CharacterController>();
             Health = maxHealth;
+            mouseSensitivity = PlayerPrefs.GetFloat("MouseSensitivity", 2.2f);
             hud.UpdateHealth(Health, maxHealth);
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
         }
 
         private void Update()
         {
-            if (GameManager.Instance == null || GameManager.Instance.IsGameOver) return;
+            if (GameManager.Instance == null || !GameManager.Instance.HasStarted || GameManager.Instance.IsGameOver || GameManager.Instance.IsPaused) return;
 
             float yaw = Input.GetAxis("Mouse X") * mouseSensitivity;
             pitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
@@ -44,13 +44,21 @@ namespace ZombieSurvival
             float x = Input.GetAxisRaw("Horizontal");
             float z = Input.GetAxisRaw("Vertical");
             Vector3 input = Vector3.ClampMagnitude(transform.right * x + transform.forward * z, 1f);
-            float speed = Input.GetKey(KeyCode.LeftShift) ? sprintSpeed : walkSpeed;
+            float baseSpeed = Input.GetKey(KeyCode.LeftShift) ? sprintSpeed : walkSpeed;
+            float speed = baseSpeed * (Time.time < speedBoostUntil ? 1.45f : 1f);
 
             if (controller.isGrounded && verticalSpeed < 0f) verticalSpeed = -2f;
             verticalSpeed += gravity * Time.deltaTime;
             Vector3 velocity = input * speed;
             velocity.y = verticalSpeed;
             controller.Move(velocity * Time.deltaTime);
+        }
+
+        public void SetSensitivity(float value)
+        {
+            mouseSensitivity = value;
+            PlayerPrefs.SetFloat("MouseSensitivity", value);
+            PlayerPrefs.Save();
         }
 
         public void TakeDamage(float amount)
@@ -65,6 +73,20 @@ namespace ZombieSurvival
                 if (GameAudio.Instance != null) GameAudio.Instance.PlayPlayerHurt(transform.position + Vector3.up);
             }
             if (Health <= 0f) GameManager.Instance.GameOver();
+        }
+
+        public bool Heal(float amount)
+        {
+            if (Health >= maxHealth) return false;
+            Health = Mathf.Min(maxHealth, Health + amount);
+            hud.UpdateHealth(Health, maxHealth);
+            return true;
+        }
+
+        public void ActivateSpeedBoost(float duration)
+        {
+            speedBoostUntil = Mathf.Max(speedBoostUntil, Time.time) + duration;
+            hud.SetSpeedBoost(speedBoostUntil);
         }
     }
 }
