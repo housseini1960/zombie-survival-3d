@@ -28,11 +28,14 @@ namespace ZombieSurvival
             attackDistance = 1.65f;
             attackCooldown = 0.85f;
             nextGroan = Time.time + Random.Range(1.5f, 5.5f);
+            nextAttack = Time.time + 0.4f;
         }
 
         private void Update()
         {
-            if (target == null || GameManager.Instance.IsGameOver)
+            GameManager gm = GameManager.Instance;
+            if (gm != null && gm.IsPaused) return;
+            if (target == null || gm == null || gm.IsGameOver)
             {
                 if (visual != null) visual.SetMoving(false);
                 return;
