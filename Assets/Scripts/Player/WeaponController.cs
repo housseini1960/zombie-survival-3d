@@ -19,6 +19,7 @@ namespace ZombieSurvival
         private Camera fpsCamera;
         private HUDController hud;
         private Transform muzzle;
+        private Vector3 weaponBasePosition;
 
         public void Initialize(Camera cameraRef, HUDController hudRef, Transform muzzleRef)
         {
@@ -26,6 +27,7 @@ namespace ZombieSurvival
             hud = hudRef;
             muzzle = muzzleRef;
             ammo = magazineSize;
+            if (muzzle != null) weaponBasePosition = muzzle.root == null ? Vector3.zero : muzzle.parent.localPosition;
             hud.UpdateAmmo(ammo, reserveAmmo, false);
         }
 
@@ -36,7 +38,11 @@ namespace ZombieSurvival
             if (Input.GetMouseButton(0) && Time.time >= nextShot && !reloading)
             {
                 if (ammo > 0) Fire();
-                else StartCoroutine(Reload());
+                else
+                {
+                    nextShot = Time.time + 0.22f;
+                    if (GameAudio.Instance != null) GameAudio.Instance.PlayEmpty(fpsCamera.transform.position);
+                }
             }
         }
 
@@ -54,13 +60,15 @@ namespace ZombieSurvival
                 if (zombie != null)
                 {
                     bool headshot = hit.collider.gameObject.name.Contains("Head");
-                    zombie.TakeDamage(damage * (headshot ? headshotMultiplier : 1f), headshot);
+                    zombie.TakeDamage(damage * (headshot ? headshotMultiplier : 1f), headshot, hit.point, hit.normal);
                     hud.ShowHitMarker(headshot);
                 }
-                CreateImpact(hit.point, hit.normal, zombie != null);
+                GameEffects.SpawnBulletImpact(hit.point, hit.normal, zombie != null);
             }
 
-            StartCoroutine(MuzzleFlash());
+            if (GameAudio.Instance != null) GameAudio.Instance.PlayGunshot(muzzle != null ? muzzle.position : fpsCamera.transform.position);
+            GameEffects.SpawnMuzzleFlash(muzzle);
+            StartCoroutine(RecoilRoutine());
         }
 
         private IEnumerator Reload()
@@ -68,6 +76,7 @@ namespace ZombieSurvival
             if (reloading || ammo == magazineSize || reserveAmmo <= 0) yield break;
             reloading = true;
             hud.UpdateAmmo(ammo, reserveAmmo, true);
+            if (GameAudio.Instance != null) GameAudio.Instance.PlayReload(fpsCamera.transform.position);
             yield return new WaitForSeconds(reloadTime);
             int required = magazineSize - ammo;
             int loaded = Mathf.Min(required, reserveAmmo);
@@ -83,23 +92,27 @@ namespace ZombieSurvival
             hud.UpdateAmmo(ammo, reserveAmmo, reloading);
         }
 
-        private IEnumerator MuzzleFlash()
+        private IEnumerator RecoilRoutine()
         {
-            if (muzzle == null) yield break;
-            muzzle.gameObject.SetActive(true);
-            yield return new WaitForSeconds(0.035f);
-            muzzle.gameObject.SetActive(false);
-        }
-
-        private void CreateImpact(Vector3 point, Vector3 normal, bool blood)
-        {
-            GameObject impact = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            impact.name = blood ? "BloodImpact" : "BulletImpact";
-            impact.transform.position = point + normal * 0.02f;
-            impact.transform.localScale = Vector3.one * (blood ? 0.12f : 0.06f);
-            Destroy(impact.GetComponent<Collider>());
-            impact.GetComponent<Renderer>().material = RuntimeGameBuilder.MakeMaterial(blood ? new Color(0.35f, 0.01f, 0.01f) : Color.gray);
-            Destroy(impact, 0.35f);
+            if (muzzle == null || muzzle.parent == null) yield break;
+            Transform weapon = muzzle.parent;
+            Vector3 start = weapon.localPosition;
+            Vector3 kick = start + new Vector3(Random.Range(-0.012f, 0.012f), -0.018f, -0.055f);
+            float t = 0f;
+            while (t < 1f)
+            {
+                t += Time.deltaTime * 22f;
+                weapon.localPosition = Vector3.Lerp(start, kick, t);
+                yield return null;
+            }
+            t = 0f;
+            while (t < 1f)
+            {
+                t += Time.deltaTime * 12f;
+                weapon.localPosition = Vector3.Lerp(kick, start, t);
+                yield return null;
+            }
+            weapon.localPosition = start;
         }
     }
 }

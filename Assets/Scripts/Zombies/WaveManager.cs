@@ -39,7 +39,8 @@ namespace ZombieSurvival
             for (int i = 0; i < count; i++)
             {
                 Vector3 point = spawnPoints[Random.Range(0, spawnPoints.Length)] + new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f));
-                ZombieHealth zombie = RuntimeGameBuilder.CreateZombie(point, player, this, hp, speed, damage);
+                int variant = (wave + i) % 4;
+                ZombieHealth zombie = RuntimeGameBuilder.CreateZombie(point, player, this, hp, speed, damage, variant);
                 alive.Add(zombie);
                 GameManager.Instance.SetAlive(alive.Count);
                 yield return new WaitForSeconds(Mathf.Max(0.15f, 0.65f - wave * 0.025f));
